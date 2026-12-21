@@ -17,7 +17,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
@@ -28,8 +28,27 @@ jobs:
           gradle-version: '8.9'
 
       - name: Extract source
+        run: unzip -q MovieBoxPremium-Android-Source.zip -d MovieBoxPremium
+
+      - name: Fix Java Kotlin versions
         run: |
-          unzip -q MovieBoxPremium-Android-Source.zip -d MovieBoxPremium
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("MovieBoxPremium/app/build.gradle.kts")
+          s = p.read_text()
+          if "compileOptions {" not in s:
+              i = s.rfind("}")
+              s = s[:i] + """
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          """ + s[i:]
+              p.write_text(s)
+          PY
 
       - name: Build APK
         run: gradle -p MovieBoxPremium assembleDebug
